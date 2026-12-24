@@ -26,10 +26,11 @@ npm run build
 
 ## Folders
 
-- **About Me** - Personal information
+- **About Me** - Bio and resume
 - **Projects** - Portfolio projects
 - **Skills** - Technical skills
 - **Experience** - Work experience
+- **Education** - Education
 - **Contact** - Contact information
 
 ## Tech Stack

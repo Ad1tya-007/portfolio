@@ -23,6 +23,16 @@ function getImageUrl(contentPath) {
 
 const TEXT_EXT = new Set(['.md', '.txt', '.markdown']);
 const IMAGE_EXT = new Set(['.jpeg', '.jpg', '.png', '.gif', '.webp']);
+const PDF_EXT = new Set(['.pdf']);
+
+function getPublicUrl(contentPath) {
+  if (!contentPath || typeof contentPath !== 'string') return null;
+  if (/^https?:\/\//.test(contentPath) || contentPath.startsWith('blob:')) {
+    return contentPath;
+  }
+  const base = import.meta.env.BASE_URL || '/';
+  return `${base}${contentPath.replace(/^\//, '')}`;
+}
 
 function getExtension(name) {
   const i = name.lastIndexOf('.');
@@ -33,9 +43,14 @@ function FilePreview({ file, appearance = 'dark', onClose }) {
   const ext = useMemo(() => getExtension(file?.name ?? ''), [file?.name]);
   const isText = TEXT_EXT.has(ext);
   const isImage = IMAGE_EXT.has(ext);
+  const isPdf = PDF_EXT.has(ext);
   const imageUrl = useMemo(
     () => (isImage && file?.content ? getImageUrl(file.content) : null),
     [isImage, file?.content]
+  );
+  const pdfUrl = useMemo(
+    () => (isPdf && file?.content ? getPublicUrl(file.content) : null),
+    [isPdf, file?.content]
   );
 
   useEffect(() => {
@@ -53,7 +68,7 @@ function FilePreview({ file, appearance = 'dark', onClose }) {
 
   return (
     <div
-      className={`file-preview-overlay file-preview-${appearance} ${isImage ? 'file-preview-is-image' : ''}`}
+      className={`file-preview-overlay file-preview-${appearance} ${isImage ? 'file-preview-is-image' : ''} ${isPdf ? 'file-preview-is-pdf' : ''}`}
       onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div
         className="file-preview-window"
@@ -91,7 +106,23 @@ function FilePreview({ file, appearance = 'dark', onClose }) {
               )}
             </div>
           )}
-          {!isText && !isImage && (
+          {isPdf && (
+            <div className="file-preview-pdf-wrap">
+              {pdfUrl ? (
+                <iframe
+                  title={file.name}
+                  src={pdfUrl}
+                  className="file-preview-pdf"
+                />
+              ) : (
+                <div className="file-preview-unsupported">
+                  <p>Unable to load PDF.</p>
+                  <p className="file-preview-filename">{file.name}</p>
+                </div>
+              )}
+            </div>
+          )}
+          {!isText && !isImage && !isPdf && (
             <div className="file-preview-unsupported">
               <p>Preview not available for this file type.</p>
               <p className="file-preview-filename">{file.name}</p>
@@ -104,4 +135,4 @@ function FilePreview({ file, appearance = 'dark', onClose }) {
 }
 
 export default FilePreview;
-export { getImageUrl, getExtension, TEXT_EXT, IMAGE_EXT };
+export { getImageUrl, getExtension, TEXT_EXT, IMAGE_EXT, PDF_EXT };
