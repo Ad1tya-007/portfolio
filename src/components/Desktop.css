@@ -30,7 +30,7 @@
 }
 
 .desktop-area {
-  height: calc(100vh - 24px - 80px);
+  height: calc(100vh - 24px);
   position: relative;
   padding: 20px;
 }

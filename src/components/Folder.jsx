@@ -1,30 +1,35 @@
 import { useRef, useState, useEffect } from 'react';
 import './Folder.css';
 
-function Folder({ folder, isSelected, onClick, onDoubleClick, onDragEnd }) {
+function Folder({
+  folder,
+  isSelected,
+  onClick,
+  onDoubleClick,
+  onDragEnd,
+  onContextMenu,
+}) {
   const lastTapRef = useRef(0);
   const tapTimeoutRef = useRef(null);
+  const dragStartRef = useRef(null);
+  const didDragRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [position, setPosition] = useState({ x: folder.x, y: folder.y });
 
-  // Handle touch events for mobile double-tap
   const handleTouchEnd = (e) => {
     const currentTime = new Date().getTime();
     const tapLength = currentTime - lastTapRef.current;
 
-    // Clear any existing timeout
     if (tapTimeoutRef.current) {
       clearTimeout(tapTimeoutRef.current);
     }
 
-    // Double tap detected (within 300ms)
     if (tapLength < 300 && tapLength > 0) {
       e.preventDefault();
       onDoubleClick();
       lastTapRef.current = 0;
     } else {
-      // Single tap - wait to see if there's a second tap
       tapTimeoutRef.current = setTimeout(() => {
         onClick();
         lastTapRef.current = 0;
@@ -33,94 +38,97 @@ function Folder({ folder, isSelected, onClick, onDoubleClick, onDragEnd }) {
     }
   };
 
-  // Update position when folder prop changes
   useEffect(() => {
     setPosition({ x: folder.x, y: folder.y });
   }, [folder.x, folder.y]);
 
-  // Handle mouse events for desktop
   const handleClick = (e) => {
-    // Only handle click if not a touch device and not dragging
-    if (e.type === 'click' && !('ontouchstart' in window) && !isDragging) {
-      onClick();
+    if (didDragRef.current) {
+      didDragRef.current = false;
+      return;
     }
+    if (e.detail > 1) return;
+    onClick();
   };
 
-  const handleDoubleClick = (e) => {
-    // Only handle double-click if not a touch device
-    if (e.type === 'dblclick' && !('ontouchstart' in window)) {
-      onDoubleClick();
-    }
+  const handleDoubleClick = () => {
+    onDoubleClick();
   };
 
-  // Folder dragging (desktop only)
   const handleMouseDown = (e) => {
-    // Only allow dragging on desktop (> 1024px)
+    if (e.button !== 0) return;
     if (window.innerWidth <= 1024) return;
-    
-    // Don't start drag on double click
     if (e.detail === 2) return;
 
-    e.preventDefault();
-    setIsDragging(true);
-    
+    dragStartRef.current = { x: e.clientX, y: e.clientY };
+    didDragRef.current = false;
     setDragOffset({
       x: e.clientX - position.x,
-      y: e.clientY - position.y
+      y: e.clientY - position.y,
     });
   };
 
   const handleMouseMove = (e) => {
-    if (!isDragging) return;
+    if (!dragStartRef.current) return;
+
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    if (!isDragging && Math.hypot(dx, dy) < 4) return;
+
+    if (!isDragging) {
+      setIsDragging(true);
+      didDragRef.current = true;
+    }
 
     const newX = e.clientX - dragOffset.x;
     const newY = e.clientY - dragOffset.y;
-
-    // Keep folder within viewport
     const maxX = window.innerWidth - 100;
-    const maxY = window.innerHeight - 100;
+    const maxY = window.innerHeight - 120;
 
     setPosition({
       x: Math.max(0, Math.min(maxX, newX)),
-      y: Math.max(24, Math.min(maxY, newY)) // 24px for menu bar
+      y: Math.max(24, Math.min(maxY, newY)),
     });
   };
 
-  const handleMouseUp = () => {
-    if (isDragging) {
-      setIsDragging(false);
-      // Save the new position
-      if (onDragEnd) {
-        onDragEnd(folder.id, position.x, position.y);
-      }
+  const handleMouseUp = (e) => {
+    if (isDragging && onDragEnd) {
+      onDragEnd(folder.id, position.x, position.y, e.clientX, e.clientY);
     }
+    setIsDragging(false);
+    dragStartRef.current = null;
   };
 
   useEffect(() => {
-    if (isDragging) {
-      document.addEventListener('mousemove', handleMouseMove);
-      document.addEventListener('mouseup', handleMouseUp);
-
-      return () => {
-        document.removeEventListener('mousemove', handleMouseMove);
-        document.removeEventListener('mouseup', handleMouseUp);
-      };
-    }
-  }, [isDragging, dragOffset, position]);
+    const move = (e) => handleMouseMove(e);
+    const up = (e) => handleMouseUp(e);
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+    return () => {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+    };
+  });
 
   return (
     <div
       className={`folder ${isSelected ? 'selected' : ''} ${isDragging ? 'dragging' : ''}`}
-      style={{ 
-        position: 'absolute', 
-        left: `${position.x}px`, 
+      style={{
+        position: 'absolute',
+        left: `${position.x}px`,
         top: `${position.y}px`,
-        cursor: window.innerWidth > 1024 ? (isDragging ? 'grabbing' : 'grab') : 'pointer'
+        cursor: window.innerWidth > 1024 ? (isDragging ? 'grabbing' : 'grab') : 'pointer',
       }}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
       onMouseDown={handleMouseDown}
       onTouchEnd={handleTouchEnd}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onClick();
+        if (onContextMenu) onContextMenu(e, folder);
+      }}
     >
       <div className="folder-icon">
         <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
@@ -133,4 +141,3 @@ function Folder({ folder, isSelected, onClick, onDoubleClick, onDragEnd }) {
 }
 
 export default Folder;
-

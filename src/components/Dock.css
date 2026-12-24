@@ -3,7 +3,7 @@
   bottom: 8px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 999;
+  z-index: 11000;
 }
 
 .dock-container {
@@ -27,6 +27,43 @@
   transition: transform 0.2s ease;
   color: white;
   position: relative;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.dock-item.trash-hot {
+  transform: translateY(-10px) scale(1.18);
+}
+
+.dock-dot {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.dock-divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 6px 4px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.dock-minimized-label {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .dock-item:hover {

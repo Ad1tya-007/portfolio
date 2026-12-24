@@ -10,7 +10,7 @@
   font-size: 13px;
   border-bottom: 1px solid rgba(0, 0, 0, 0.3);
   position: relative;
-  z-index: 1000;
+  z-index: 12000;
   transition: background 0.3s ease, color 0.3s ease, border-bottom 0.3s ease;
 }
 
@@ -128,7 +128,7 @@
   min-width: 220px;
   padding: 4px 0;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  z-index: 10000;
+  z-index: 12001;
   animation: menuFadeIn 0.15s ease-out;
 }
 
@@ -171,6 +171,21 @@
   align-items: center;
   font-size: 13px;
   font-weight: 500;
+  position: relative;
+}
+
+.menu-item.open,
+.apple-menu.open {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.menu-item-app {
+  font-weight: 700;
+}
+
+.menu-dropdown-item.disabled {
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .menu-item:hover {

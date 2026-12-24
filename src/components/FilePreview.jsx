@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import './FilePreview.css';
 
 // Resolve image path from folder content to Vite glob key (relative to this file's folder)
@@ -37,6 +37,17 @@ function FilePreview({ file, appearance = 'dark', onClose }) {
     () => (isImage && file?.content ? getImageUrl(file.content) : null),
     [isImage, file?.content]
   );
+
+  useEffect(() => {
+    const handleKey = (e) => {
+      if (e.key === 'Escape' || e.key === ' ') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [onClose]);
 
   if (!file) return null;
 

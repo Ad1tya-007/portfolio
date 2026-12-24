@@ -1,7 +1,7 @@
 .file-preview-overlay {
   position: fixed;
   inset: 0;
-  z-index: 2000;
+  z-index: 13000;
   display: flex;
   align-items: center;
   justify-content: center;
