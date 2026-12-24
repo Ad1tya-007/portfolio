@@ -67,7 +67,7 @@ export const folders = [
   },
   {
     id: 202,
-    name: 'project_2',
+    name: 'Axiom',
     parent: 2,
     type: 'folder',
     icon: 'folder',
@@ -154,31 +154,112 @@ A dashboard that shows production code ownership across your engineering team. C
     content: '/src/data/projects/prodlines/prodlines4.jpeg',
   },
 
-  // Project 2 contents
+  // Axiom project contents
   {
     id: 2021,
-    name: 'info.txt',
+    name: 'README.md',
     parent: 202,
     type: 'file',
-    icon: 'text',
-    content: 'Project 2 information...',
+    icon: 'markdown',
+    content: `# Axiom
+
+Durable research engine. Research that survives failure.
+
+Axiom plans a question, gathers evidence, checks citations, and writes a report. A person approves the evidence before synthesis. The run is stored in Postgres, so a worker can restart without throwing away completed tasks.
+
+## What it does
+
+- **Planned research runs** — A supervisor plans the question, then researchers gather evidence through a tool gateway
+- **Citation checks** — A critic validates citations before a person approves the evidence
+- **Human approval** — Synthesis waits until the evidence is approved
+- **Durable runs** — Pause, resume, cancel, and worker restart keep completed tasks
+- **Evaluation suite** — Twenty fixed questions score completion, citation precision, evidence coverage, and recovery
+
+## Tech stack
+
+- **Next.js 16** · **React 19**
+- **FastAPI** · **Pydantic** · **SQLAlchemy**
+- **PostgreSQL** · **LangGraph**
+- **Vercel** — Frontend
+- **Railway** — API and worker
+
+## Links
+
+- Live: use-axiom.vercel.app
+- Repo: github.com/Ad1tya-007/Axiom`,
   },
   {
     id: 2022,
-    name: 'assets',
+    name: 'screenshots',
     parent: 202,
     type: 'folder',
     icon: 'folder',
   },
 
-  // Project 2 - Assets folder
+  // Axiom - Screenshots folder
   {
     id: 20221,
-    name: 'logo.svg',
+    name: '08-home.png',
     parent: 2022,
     type: 'file',
     icon: 'image',
-    content: 'SVG content...',
+    content: '/src/data/projects/axiom/08-home.png',
+  },
+  {
+    id: 20222,
+    name: '09-composer.png',
+    parent: 2022,
+    type: 'file',
+    icon: 'image',
+    content: '/src/data/projects/axiom/09-composer.png',
+  },
+  {
+    id: 20223,
+    name: '10-run-arrived.png',
+    parent: 2022,
+    type: 'file',
+    icon: 'image',
+    content: '/src/data/projects/axiom/10-run-arrived.png',
+  },
+  {
+    id: 20224,
+    name: '14-approval.png',
+    parent: 2022,
+    type: 'file',
+    icon: 'image',
+    content: '/src/data/projects/axiom/14-approval.png',
+  },
+  {
+    id: 20225,
+    name: '15-completed.png',
+    parent: 2022,
+    type: 'file',
+    icon: 'image',
+    content: '/src/data/projects/axiom/15-completed.png',
+  },
+  {
+    id: 20226,
+    name: '16-report.png',
+    parent: 2022,
+    type: 'file',
+    icon: 'image',
+    content: '/src/data/projects/axiom/16-report.png',
+  },
+  {
+    id: 20227,
+    name: '17-citation-drawer.png',
+    parent: 2022,
+    type: 'file',
+    icon: 'image',
+    content: '/src/data/projects/axiom/17-citation-drawer.png',
+  },
+  {
+    id: 20228,
+    name: '20-evaluations.png',
+    parent: 2022,
+    type: 'file',
+    icon: 'image',
+    content: '/src/data/projects/axiom/20-evaluations.png',
   },
 
   // Skills contents
