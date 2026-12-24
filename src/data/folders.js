@@ -261,12 +261,39 @@ A dashboard that shows production code ownership across your engineering team. C
   },
 ];
 
+export const DESKTOP_ID = 'desktop';
+export const TRASH_ID = 'trash';
+
+export const desktopFolder = {
+  id: DESKTOP_ID,
+  name: 'Desktop',
+  parent: null,
+  type: 'folder',
+  icon: 'folder',
+};
+
+export const trashFolder = {
+  id: TRASH_ID,
+  name: 'Trash',
+  parent: null,
+  type: 'folder',
+  icon: 'folder',
+};
+
 // Helper functions
 export const getFolderById = (id) => {
+  if (id === DESKTOP_ID) return desktopFolder;
+  if (id === TRASH_ID) return trashFolder;
   return folders.find((folder) => folder.id === id);
 };
 
 export const getChildrenOfFolder = (parentId) => {
+  if (parentId === DESKTOP_ID) {
+    return folders.filter((folder) => folder.parent === null);
+  }
+  if (parentId === TRASH_ID) {
+    return [];
+  }
   return folders.filter((folder) => folder.parent === parentId);
 };
 
@@ -275,6 +302,9 @@ export const getRootFolders = () => {
 };
 
 export const getFolderPath = (folderId) => {
+  if (folderId === DESKTOP_ID) return 'Desktop';
+  if (folderId === TRASH_ID) return 'Trash';
+
   const path = [];
   let currentFolder = getFolderById(folderId);
 
@@ -286,4 +316,31 @@ export const getFolderPath = (folderId) => {
   }
 
   return path.join(' > ');
+};
+
+export const getPathSegments = (folderId) => {
+  if (folderId === DESKTOP_ID) {
+    return [{ id: DESKTOP_ID, name: 'Desktop' }];
+  }
+  if (folderId === TRASH_ID) {
+    return [{ id: TRASH_ID, name: 'Trash' }];
+  }
+
+  const segments = [];
+  let currentFolder = getFolderById(folderId);
+
+  while (currentFolder) {
+    segments.unshift({ id: currentFolder.id, name: currentFolder.name });
+    currentFolder = currentFolder.parent
+      ? getFolderById(currentFolder.parent)
+      : null;
+  }
+
+  return segments;
+};
+
+export const searchItems = (query) => {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [];
+  return folders.filter((item) => item.name.toLowerCase().includes(needle));
 };

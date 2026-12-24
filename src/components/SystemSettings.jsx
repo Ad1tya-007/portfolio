@@ -1,17 +1,29 @@
 import { useState, useRef, useEffect } from 'react';
 import './SystemSettings.css';
 
-function SystemSettings({ onClose, appearance, setAppearance, wallpaper, setWallpaper }) {
+function SystemSettings({
+  onClose,
+  onMinimize,
+  onFocus,
+  appearance,
+  setAppearance,
+  wallpaper,
+  setWallpaper,
+  isActive = true,
+  zIndex = 1003,
+  hidden = false,
+}) {
   const [isDragging, setIsDragging] = useState(false);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [position, setPosition] = useState(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [selectedSetting, setSelectedSetting] = useState('appearance');
-  
+  const [search, setSearch] = useState('');
+
   const windowRef = useRef(null);
   const titlebarRef = useRef(null);
 
-  // Window dragging
   const handleMouseDown = (e) => {
+    if (onFocus) onFocus();
     if (window.innerWidth <= 1024) return;
 
     if (e.target === titlebarRef.current || titlebarRef.current?.contains(e.target)) {
@@ -38,7 +50,7 @@ function SystemSettings({ onClose, appearance, setAppearance, wallpaper, setWall
 
     setPosition({
       x: Math.max(-800 + 200, Math.min(maxX, newX)),
-      y: Math.max(0, Math.min(maxY, newY)),
+      y: Math.max(24, Math.min(maxY, newY)),
     });
   };
 
@@ -59,12 +71,28 @@ function SystemSettings({ onClose, appearance, setAppearance, wallpaper, setWall
   }, [isDragging, dragOffset]);
 
   const getWindowStyle = () => {
+    if (hidden) {
+      return { display: 'none', zIndex };
+    }
+
+    if (!position) {
+      return {
+        width: '800px',
+        height: '600px',
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        zIndex,
+      };
+    }
+
     return {
       width: '800px',
       height: '600px',
-      top: position.y || '50%',
-      left: position.x || '50%',
-      transform: position.x || position.y ? 'none' : 'translate(-50%, -50%)',
+      top: `${position.y}px`,
+      left: `${position.x}px`,
+      transform: 'none',
+      zIndex,
     };
   };
 
@@ -74,6 +102,10 @@ function SystemSettings({ onClose, appearance, setAppearance, wallpaper, setWall
     { id: 'desktop', name: 'Desktop & Dock', icon: '💻' },
     { id: 'displays', name: 'Displays', icon: '🖥️' },
   ];
+
+  const visibleItems = settingsItems.filter((item) =>
+    item.name.toLowerCase().includes(search.trim().toLowerCase())
+  );
 
   const wallpapers = [
     { id: 'gradient-blue', name: 'Blue Gradient', gradient: 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #8b5cf6 100%)' },
@@ -87,15 +119,16 @@ function SystemSettings({ onClose, appearance, setAppearance, wallpaper, setWall
   return (
     <div
       ref={windowRef}
-      className={`settings-window settings-window-${appearance} ${isDragging ? 'dragging' : ''}`}
+      className={`settings-window settings-window-${appearance} ${isDragging ? 'dragging' : ''} ${isActive ? 'active' : ''}`}
       style={getWindowStyle()}
       data-appearance={appearance}
+      onMouseDown={() => onFocus && onFocus()}
     >
       <div ref={titlebarRef} className="settings-titlebar" onMouseDown={handleMouseDown}>
         <div className="window-controls">
           <div className="window-control close" onClick={onClose}></div>
-          <div className="window-control minimize" onClick={onClose}></div>
-          <div className="window-control maximize"></div>
+          <div className="window-control minimize" onClick={onMinimize}></div>
+          <div className="window-control maximize disabled"></div>
         </div>
         <div className="settings-title">System Settings</div>
       </div>
@@ -106,10 +139,12 @@ function SystemSettings({ onClose, appearance, setAppearance, wallpaper, setWall
             type="text"
             className="settings-search"
             placeholder="Search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
           />
-          
+
           <div className="settings-list">
-            {settingsItems.map((item) => (
+            {visibleItems.map((item) => (
               <div
                 key={item.id}
                 className={`settings-item ${selectedSetting === item.id ? 'active' : ''}`}
@@ -122,11 +157,24 @@ function SystemSettings({ onClose, appearance, setAppearance, wallpaper, setWall
           </div>
         </div>
 
+        <div className="settings-mobile-nav">
+          {settingsItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`settings-mobile-tab ${selectedSetting === item.id ? 'active' : ''}`}
+              onClick={() => setSelectedSetting(item.id)}
+            >
+              {item.name}
+            </button>
+          ))}
+        </div>
+
         <div className="settings-content">
           {selectedSetting === 'appearance' && (
             <div className="appearance-settings">
               <h2>Appearance</h2>
-              
+
               <div className="appearance-section">
                 <div className="appearance-options">
                   <div
@@ -179,7 +227,7 @@ function SystemSettings({ onClose, appearance, setAppearance, wallpaper, setWall
           {selectedSetting === 'wallpaper' && (
             <div className="wallpaper-settings">
               <h2>Wallpaper</h2>
-              
+
               <div className="wallpaper-section">
                 <div className="wallpaper-grid">
                   {wallpapers.map((wp) => (
@@ -188,7 +236,7 @@ function SystemSettings({ onClose, appearance, setAppearance, wallpaper, setWall
                       className={`wallpaper-option ${wallpaper === wp.id ? 'selected' : ''}`}
                       onClick={() => setWallpaper(wp.id)}
                     >
-                      <div 
+                      <div
                         className="wallpaper-preview"
                         style={{ background: wp.gradient }}
                       ></div>

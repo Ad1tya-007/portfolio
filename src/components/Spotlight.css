@@ -1,0 +1,86 @@
+.spotlight-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 15000;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.spotlight {
+  position: absolute;
+  top: 18vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, calc(100vw - 32px));
+  background: rgba(40, 40, 40, 0.92);
+  backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.spotlight-light {
+  background: rgba(245, 245, 250, 0.94);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+.spotlight-input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: white;
+  font-size: 22px;
+  padding: 16px 18px;
+}
+
+.spotlight-light .spotlight-input {
+  color: #1d1d1f;
+}
+
+.spotlight-results {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.spotlight-light .spotlight-results {
+  border-top-color: rgba(0, 0, 0, 0.08);
+}
+
+.spotlight-result {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  border: none;
+  background: transparent;
+  color: white;
+  cursor: default;
+  text-align: left;
+}
+
+.spotlight-light .spotlight-result {
+  color: #1d1d1f;
+}
+
+.spotlight-result.active,
+.spotlight-result:hover {
+  background: rgba(59, 130, 246, 0.85);
+  color: white;
+}
+
+.spotlight-result-kind {
+  opacity: 0.7;
+  font-size: 12px;
+}
+
+.spotlight-empty {
+  padding: 16px 18px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.spotlight-light .spotlight-empty {
+  color: #86868b;
+}

@@ -1,91 +1,116 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import {
+  DESKTOP_ID,
+  TRASH_ID,
   getChildrenOfFolder,
   getFolderById,
-  getFolderPath,
+  getPathSegments,
+  getRootFolders,
 } from '../data/folders';
-import FilePreview from './FilePreview';
+import FilePreview, { getImageUrl } from './FilePreview';
 import './FolderWindow.css';
+
+const MENU_BAR_HEIGHT = 24;
+const DOCK_RESERVE = 88;
+const MIN_WIDTH = 400;
+const MIN_HEIGHT = 300;
+
+function getCenteredFrame(offset = 0) {
+  const width = Math.min(window.innerWidth * 0.8, 1200);
+  const height = Math.min(window.innerHeight * 0.8, 800);
+  return {
+    width,
+    height,
+    x: Math.max(16, (window.innerWidth - width) / 2 + offset),
+    y: Math.max(MENU_BAR_HEIGHT + 16, (window.innerHeight - height) / 2 + offset),
+  };
+}
 
 function FolderWindow({
   windowId,
   folder,
   initialOffset = 0,
   isActive,
+  zIndex = 1001,
+  minimized = false,
   onClose,
+  onMinimize,
   onFocus,
   appearance = 'dark',
+  trashedIds = [],
+  deletedIds = [],
+  onRestoreItem,
+  requestedView,
+  onViewApplied,
 }) {
+  const initialFrame = useMemo(() => getCenteredFrame(initialOffset), [initialOffset]);
   const [isMaximized, setIsMaximized] = useState(false);
-  const [currentView, setCurrentView] = useState('icon'); // icon, list, column, gallery
+  const [currentView, setCurrentView] = useState('icon');
   const [currentFolderId, setCurrentFolderId] = useState(folder.id);
   const [navigationHistory, setNavigationHistory] = useState([folder.id]);
   const [historyIndex, setHistoryIndex] = useState(0);
+  const [selectedItemId, setSelectedItemId] = useState(null);
+  const [columnPath, setColumnPath] = useState([]);
 
-  // Window dragging state
   const [isDragging, setIsDragging] = useState(false);
-  const [position, setPosition] = useState({
-    x: initialOffset,
-    y: initialOffset,
-  });
+  const [position, setPosition] = useState({ x: initialFrame.x, y: initialFrame.y });
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [snapToTop, setSnapToTop] = useState(false);
+  const snapToTopRef = useRef(false);
 
-  // Window resizing state
   const [isResizing, setIsResizing] = useState(false);
   const [windowSize, setWindowSize] = useState({
-    width: Math.min(window.innerWidth * 0.8, 1200),
-    height: Math.min(window.innerHeight * 0.8, 800),
+    width: initialFrame.width,
+    height: initialFrame.height,
   });
   const [resizeStart, setResizeStart] = useState({
     x: 0,
     y: 0,
     width: 0,
     height: 0,
+    left: 0,
+    top: 0,
+    edge: 'se',
   });
 
-  // Sidebar resizing state
   const [isResizingSidebar, setIsResizingSidebar] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(180);
   const [openFile, setOpenFile] = useState(null);
 
   const windowRef = useRef(null);
   const titlebarRef = useRef(null);
-  const snapThreshold = 10; // pixels from top to trigger snap
+  const snapThreshold = 28;
+
+  useEffect(() => {
+    if (requestedView) {
+      setCurrentView(requestedView);
+      if (onViewApplied) onViewApplied();
+    }
+  }, [requestedView, onViewApplied]);
 
   const handleMaximize = () => {
-    if (isMaximized) {
-      setIsMaximized(false);
-      setSnapToTop(false);
-    } else {
-      setIsMaximized(true);
-      setSnapToTop(false);
-    }
+    setIsMaximized((value) => !value);
+    setSnapToTop(false);
+    snapToTopRef.current = false;
   };
 
-  // Window dragging
   const handleMouseDown = (e) => {
-    // Bring window to front
     onFocus();
-
-    // Disable dragging on tablet and mobile
     if (window.innerWidth <= 1024) return;
 
     if (
       e.target === titlebarRef.current ||
       titlebarRef.current?.contains(e.target)
     ) {
-      // Don't drag if clicking on window controls
       if (e.target.closest('.window-controls')) return;
 
-      // If maximized, un-maximize on drag start
       if (isMaximized) {
         setIsMaximized(false);
         const newX = e.clientX - windowSize.width / 2;
-        setPosition({ x: newX, y: 0 });
+        setPosition({ x: newX, y: MENU_BAR_HEIGHT });
         setDragOffset({
           x: windowSize.width / 2,
-          y: e.clientY,
+          y: e.clientY - MENU_BAR_HEIGHT,
         });
       } else {
         const rect = windowRef.current.getBoundingClientRect();
@@ -103,32 +128,54 @@ function FolderWindow({
     if (isDragging) {
       const newX = e.clientX - dragOffset.x;
       const newY = e.clientY - dragOffset.y;
+      const nearTop = newY <= snapThreshold;
+      snapToTopRef.current = nearTop;
+      setSnapToTop(nearTop);
 
-      // Check if near top for snap indicator
-      if (newY <= snapThreshold) {
-        setSnapToTop(true);
-      } else {
-        setSnapToTop(false);
-      }
-
-      // Keep window within viewport
       const maxX = window.innerWidth - 200;
       const maxY = window.innerHeight - 100;
 
       setPosition({
         x: Math.max(-windowSize.width + 200, Math.min(maxX, newX)),
-        y: Math.max(0, Math.min(maxY, newY)),
+        y: Math.max(MENU_BAR_HEIGHT, Math.min(maxY, newY)),
       });
     }
 
     if (isResizing) {
       const deltaX = e.clientX - resizeStart.x;
       const deltaY = e.clientY - resizeStart.y;
+      let nextWidth = resizeStart.width;
+      let nextHeight = resizeStart.height;
+      let nextLeft = resizeStart.left;
+      let nextTop = resizeStart.top;
+      const edge = resizeStart.edge;
 
-      const newWidth = Math.max(400, resizeStart.width + deltaX);
-      const newHeight = Math.max(300, resizeStart.height + deltaY);
+      if (edge.includes('e')) nextWidth = resizeStart.width + deltaX;
+      if (edge.includes('s')) nextHeight = resizeStart.height + deltaY;
+      if (edge.includes('w')) {
+        nextWidth = resizeStart.width - deltaX;
+        nextLeft = resizeStart.left + deltaX;
+      }
+      if (edge.includes('n')) {
+        nextHeight = resizeStart.height - deltaY;
+        nextTop = resizeStart.top + deltaY;
+      }
 
-      setWindowSize({ width: newWidth, height: newHeight });
+      if (nextWidth < MIN_WIDTH) {
+        if (edge.includes('w')) nextLeft -= MIN_WIDTH - nextWidth;
+        nextWidth = MIN_WIDTH;
+      }
+      if (nextHeight < MIN_HEIGHT) {
+        if (edge.includes('n')) nextTop -= MIN_HEIGHT - nextHeight;
+        nextHeight = MIN_HEIGHT;
+      }
+
+      nextWidth = Math.min(nextWidth, window.innerWidth);
+      nextHeight = Math.min(nextHeight, window.innerHeight - MENU_BAR_HEIGHT);
+      nextTop = Math.max(MENU_BAR_HEIGHT, nextTop);
+
+      setWindowSize({ width: nextWidth, height: nextHeight });
+      setPosition({ x: nextLeft, y: nextTop });
     }
 
     if (isResizingSidebar) {
@@ -139,12 +186,11 @@ function FolderWindow({
   };
 
   const handleMouseUp = () => {
-    // Check if we should snap to fullscreen
-    if (isDragging && snapToTop) {
+    if (isDragging && snapToTopRef.current) {
       setIsMaximized(true);
-      setSnapToTop(false);
     }
-
+    snapToTopRef.current = false;
+    setSnapToTop(false);
     setIsDragging(false);
     setIsResizing(false);
     setIsResizingSidebar(false);
@@ -154,56 +200,53 @@ function FolderWindow({
     if (isDragging || isResizing || isResizingSidebar) {
       document.addEventListener('mousemove', handleMouseMove);
       document.addEventListener('mouseup', handleMouseUp);
-
       return () => {
         document.removeEventListener('mousemove', handleMouseMove);
         document.removeEventListener('mouseup', handleMouseUp);
       };
     }
-  }, [
-    isDragging,
-    isResizing,
-    isResizingSidebar,
-    dragOffset,
-    resizeStart,
-    windowSize,
-  ]);
+  }, [isDragging, isResizing, isResizingSidebar, dragOffset, resizeStart, windowSize, position]);
 
-  // Window resize handlers
-  const handleResizeStart = (e) => {
+  const handleResizeStart = (e, edge) => {
     if (isMaximized) return;
-    // Disable resizing on tablet and mobile
     if (window.innerWidth <= 1024) return;
     e.preventDefault();
+    e.stopPropagation();
+    onFocus();
+    const rect = windowRef.current.getBoundingClientRect();
+    setPosition({ x: rect.left, y: rect.top });
+    setWindowSize({ width: rect.width, height: rect.height });
     setIsResizing(true);
     setResizeStart({
       x: e.clientX,
       y: e.clientY,
-      width: windowSize.width,
-      height: windowSize.height,
+      width: rect.width,
+      height: rect.height,
+      left: rect.left,
+      top: rect.top,
+      edge,
     });
   };
 
-  // Sidebar resize handler
   const handleSidebarResizeStart = (e) => {
-    // Disable sidebar resize on tablet and mobile
     if (window.innerWidth <= 1024) return;
     e.preventDefault();
     setIsResizingSidebar(true);
   };
 
-  // Get window style
   const getWindowStyle = () => {
-    const baseStyle = {
-      zIndex: isActive ? 1002 : 1001,
-    };
+    const baseStyle = { zIndex };
+
+    if (minimized) {
+      return { ...baseStyle, display: 'none' };
+    }
 
     if (isMaximized) {
       return {
         ...baseStyle,
         width: '100vw',
-        height: 'calc(100vh - 24px)',
-        top: '24px',
+        height: `calc(100vh - ${MENU_BAR_HEIGHT}px - ${DOCK_RESERVE}px)`,
+        top: `${MENU_BAR_HEIGHT}px`,
         left: '0',
         transform: 'none',
         borderRadius: '0',
@@ -214,22 +257,32 @@ function FolderWindow({
       ...baseStyle,
       width: `${windowSize.width}px`,
       height: `${windowSize.height}px`,
-      top: position.y !== 0 || position.x !== 0 ? `${position.y}px` : '50%',
-      left: position.x !== 0 || position.y !== 0 ? `${position.x}px` : '50%',
-      transform:
-        position.x !== 0 || position.y !== 0 ? 'none' : 'translate(-50%, -50%)',
+      top: `${position.y}px`,
+      left: `${position.x}px`,
+      transform: 'none',
     };
   };
 
-  // Get current folder data
   const currentFolder = getFolderById(currentFolderId);
-  const contents = getChildrenOfFolder(currentFolderId);
-  const currentPath = getFolderPath(currentFolderId);
+  const contents = useMemo(() => {
+    if (currentFolderId === TRASH_ID) {
+      return getRootFolders().filter((item) => trashedIds.includes(item.id));
+    }
+    if (currentFolderId === DESKTOP_ID) {
+      return getRootFolders().filter(
+        (item) => !trashedIds.includes(item.id) && !deletedIds.includes(item.id)
+      );
+    }
+    return getChildrenOfFolder(currentFolderId);
+  }, [currentFolderId, trashedIds]);
 
-  // Navigation handlers
+  const pathSegments = getPathSegments(currentFolderId);
+  const selectedItem = contents.find((item) => item.id === selectedItemId) || null;
+
   const navigateToFolder = (folderId) => {
     setCurrentFolderId(folderId);
-    // Add to history
+    setSelectedItemId(null);
+    setColumnPath([]);
     const newHistory = navigationHistory.slice(0, historyIndex + 1);
     newHistory.push(folderId);
     setNavigationHistory(newHistory);
@@ -241,6 +294,7 @@ function FolderWindow({
       const newIndex = historyIndex - 1;
       setHistoryIndex(newIndex);
       setCurrentFolderId(navigationHistory[newIndex]);
+      setSelectedItemId(null);
     }
   };
 
@@ -249,16 +303,12 @@ function FolderWindow({
       const newIndex = historyIndex + 1;
       setHistoryIndex(newIndex);
       setCurrentFolderId(navigationHistory[newIndex]);
+      setSelectedItemId(null);
     }
   };
 
-  const handleItemClick = (item) => {
-    if (item.type === 'folder') {
-      navigateToFolder(item.id);
-    }
-  };
-
-  const handleItemDoubleClick = (item) => {
+  const openItem = (item) => {
+    if (!item) return;
     if (item.type === 'folder') {
       navigateToFolder(item.id);
     } else {
@@ -266,10 +316,77 @@ function FolderWindow({
     }
   };
 
+  const handleItemClick = (item) => {
+    setSelectedItemId(item.id);
+    if (currentView === 'column' && item.type === 'folder') {
+      setColumnPath((prev) => {
+        const existing = prev.findIndex((id) => id === item.id);
+        if (existing >= 0) return prev.slice(0, existing + 1);
+        return [...prev, item.id];
+      });
+    }
+  };
+
+  const handleItemDoubleClick = (item) => {
+    openItem(item);
+  };
+
+  useEffect(() => {
+    if (!isActive || minimized) return undefined;
+
+    const handleKey = (e) => {
+      if (openFile) return;
+      if (e.target.closest('input, textarea')) return;
+
+      if (e.key === 'Enter' && selectedItem) {
+        e.preventDefault();
+        openItem(selectedItem);
+      } else if (e.key === 'Escape') {
+        setSelectedItemId(null);
+      } else if ((e.metaKey || e.ctrlKey) && e.key === '[') {
+        e.preventDefault();
+        navigateBack();
+      } else if ((e.metaKey || e.ctrlKey) && e.key === ']') {
+        e.preventDefault();
+        navigateForward();
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const index = contents.findIndex((item) => item.id === selectedItemId);
+        const next = contents[Math.min(contents.length - 1, Math.max(0, index + 1))];
+        if (next) setSelectedItemId(next.id);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const index = contents.findIndex((item) => item.id === selectedItemId);
+        const next = contents[Math.max(0, (index < 0 ? 0 : index) - 1)];
+        if (next) setSelectedItemId(next.id);
+      }
+    };
+
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [isActive, minimized, openFile, selectedItem, selectedItemId, contents, historyIndex, navigationHistory]);
+
+  const sidebarItems = [
+    { id: 'desktop', label: 'Desktop', folderId: DESKTOP_ID },
+    { id: 'about', label: 'About Me', folderId: 1 },
+    { id: 'projects', label: 'Projects', folderId: 2 },
+    { id: 'skills', label: 'Skills', folderId: 3 },
+    { id: 'experience', label: 'Experience', folderId: 4 },
+    { id: 'contact', label: 'Contact', folderId: 5 },
+    { id: 'trash', label: 'Trash', folderId: TRASH_ID },
+  ];
+
+  const isSidebarActive = (folderId) => {
+    if (folderId === DESKTOP_ID) return currentFolderId === DESKTOP_ID;
+    if (folderId === TRASH_ID) return currentFolderId === TRASH_ID;
+    return currentFolderId === folderId || pathSegments.some((segment) => segment.id === folderId);
+  };
+
+  const columnFolders = [currentFolderId, ...columnPath];
+
   return (
     <>
-      {/* Snap indicator overlay */}
-      {snapToTop && <div className="snap-indicator" />}
+      {snapToTop && !minimized && <div className="snap-indicator" />}
 
       {openFile && (
         <FilePreview
@@ -286,17 +403,21 @@ function FolderWindow({
         } ${isResizing ? 'resizing' : ''} ${isActive ? 'active' : ''}`}
         style={getWindowStyle()}
         onMouseDown={onFocus}
-        data-appearance={appearance}>
+        data-appearance={appearance}
+        data-window-id={windowId}
+      >
         <div
           ref={titlebarRef}
           className="window-titlebar"
-          onMouseDown={handleMouseDown}>
+          onMouseDown={handleMouseDown}
+          onDoubleClick={(e) => {
+            if (!e.target.closest('.window-controls')) handleMaximize();
+          }}
+        >
           <div className="window-controls">
-            <div className="window-control close" onClick={onClose}></div>
-            <div className="window-control minimize" onClick={onClose}></div>
-            <div
-              className="window-control maximize"
-              onClick={handleMaximize}></div>
+            <button type="button" className="window-control close" onClick={onClose} aria-label="Close" />
+            <button type="button" className="window-control minimize" onClick={onMinimize} aria-label="Minimize" />
+            <button type="button" className="window-control maximize" onClick={handleMaximize} aria-label="Zoom" />
           </div>
           <div className="window-title">
             {currentFolder?.name || folder.name}
@@ -307,313 +428,213 @@ function FolderWindow({
             <button
               className="toolbar-btn"
               onClick={navigateBack}
-              disabled={historyIndex === 0}>
+              disabled={historyIndex === 0}
+            >
               ←
             </button>
             <button
               className="toolbar-btn"
               onClick={navigateForward}
-              disabled={historyIndex === navigationHistory.length - 1}>
+              disabled={historyIndex === navigationHistory.length - 1}
+            >
               →
             </button>
           </div>
-          <div className="toolbar-center">{currentPath}</div>
+          <div className="toolbar-center">
+            {pathSegments.map((segment, index) => (
+              <span key={segment.id}>
+                {index > 0 && <span className="path-sep"> › </span>}
+                <button
+                  type="button"
+                  className="path-segment"
+                  onClick={() => navigateToFolder(segment.id)}
+                >
+                  {segment.name}
+                </button>
+              </span>
+            ))}
+          </div>
           <div className="toolbar-right">
             <button
               className={`view-btn ${currentView === 'icon' ? 'active' : ''}`}
               onClick={() => setCurrentView('icon')}
-              title="Icon view">
+              title="Icon view"
+            >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <rect
-                  x="3"
-                  y="3"
-                  width="7"
-                  height="7"
-                  rx="1"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
-                <rect
-                  x="14"
-                  y="3"
-                  width="7"
-                  height="7"
-                  rx="1"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
-                <rect
-                  x="3"
-                  y="14"
-                  width="7"
-                  height="7"
-                  rx="1"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
-                <rect
-                  x="14"
-                  y="14"
-                  width="7"
-                  height="7"
-                  rx="1"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
+                <rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" strokeWidth="2" />
+                <rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" strokeWidth="2" />
+                <rect x="3" y="14" width="7" height="7" rx="1" stroke="currentColor" strokeWidth="2" />
+                <rect x="14" y="14" width="7" height="7" rx="1" stroke="currentColor" strokeWidth="2" />
               </svg>
             </button>
             <button
               className={`view-btn ${currentView === 'list' ? 'active' : ''}`}
               onClick={() => setCurrentView('list')}
-              title="List view">
+              title="List view"
+            >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <line
-                  x1="4"
-                  y1="6"
-                  x2="20"
-                  y2="6"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1="4"
-                  y1="12"
-                  x2="20"
-                  y2="12"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1="4"
-                  y1="18"
-                  x2="20"
-                  y2="18"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
+                <line x1="4" y1="6" x2="20" y2="6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                <line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                <line x1="4" y1="18" x2="20" y2="18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
             </button>
             <button
               className={`view-btn ${currentView === 'column' ? 'active' : ''}`}
               onClick={() => setCurrentView('column')}
-              title="Column view">
+              title="Column view"
+            >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <rect
-                  x="3"
-                  y="3"
-                  width="7"
-                  height="18"
-                  rx="1"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
-                <rect
-                  x="14"
-                  y="3"
-                  width="7"
-                  height="18"
-                  rx="1"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
+                <rect x="3" y="3" width="7" height="18" rx="1" stroke="currentColor" strokeWidth="2" />
+                <rect x="14" y="3" width="7" height="18" rx="1" stroke="currentColor" strokeWidth="2" />
               </svg>
             </button>
             <button
-              className={`view-btn ${
-                currentView === 'gallery' ? 'active' : ''
-              }`}
+              className={`view-btn ${currentView === 'gallery' ? 'active' : ''}`}
               onClick={() => setCurrentView('gallery')}
-              title="Gallery view">
+              title="Gallery view"
+            >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <rect
-                  x="3"
-                  y="3"
-                  width="18"
-                  height="18"
-                  rx="1"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
-                <line
-                  x1="3"
-                  y1="9"
-                  x2="21"
-                  y2="9"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
+                <rect x="3" y="3" width="18" height="18" rx="1" stroke="currentColor" strokeWidth="2" />
+                <line x1="3" y1="9" x2="21" y2="9" stroke="currentColor" strokeWidth="2" />
               </svg>
             </button>
           </div>
         </div>
         <div className="window-main">
-          <div
-            className="window-sidebar"
-            style={{ width: `${sidebarWidth}px` }}>
+          <div className="window-sidebar" style={{ width: `${sidebarWidth}px` }}>
             <div className="sidebar-section">
               <div className="sidebar-title">Favorites</div>
-              <div className="sidebar-item">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  />
-                </svg>
-                <span>AirDrop</span>
-              </div>
-              <div className="sidebar-item">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <circle
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  />
-                </svg>
-                <span>Recents</span>
-              </div>
-              <div className="sidebar-item">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  />
-                </svg>
-                <span>Applications</span>
-              </div>
-              <div className="sidebar-item active">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <rect
-                    x="3"
-                    y="3"
-                    width="7"
-                    height="7"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  />
-                </svg>
-                <span>Desktop</span>
-              </div>
-              <div className="sidebar-item">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  />
-                </svg>
-                <span>Documents</span>
-              </div>
-              <div className="sidebar-item">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  />
-                </svg>
-                <span>Downloads</span>
-              </div>
-              <div className="sidebar-item">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  />
-                </svg>
-                <span>adi</span>
-              </div>
-            </div>
-            <div className="sidebar-section">
-              <div className="sidebar-title">iCloud</div>
-              <div className="sidebar-item">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  />
-                </svg>
-                <span>iCloud Drive</span>
-              </div>
-              <div className="sidebar-item">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  />
-                </svg>
-                <span>Shared</span>
-              </div>
-            </div>
-            <div className="sidebar-section">
-              <div className="sidebar-title">Tags</div>
-              <div className="sidebar-item">
-                <span className="tag-dot red"></span>
-                <span>Red</span>
-              </div>
-              <div className="sidebar-item">
-                <span className="tag-dot orange"></span>
-                <span>Orange</span>
-              </div>
-              <div className="sidebar-item">
-                <span className="tag-dot yellow"></span>
-                <span>Yellow</span>
-              </div>
+              {sidebarItems.map((item) => (
+                <div
+                  key={item.id}
+                  className={`sidebar-item ${isSidebarActive(item.folderId) ? 'active' : ''}`}
+                  onClick={() => navigateToFolder(item.folderId)}
+                >
+                  <span>{item.label}</span>
+                </div>
+              ))}
             </div>
             <div
               className="sidebar-resize-handle"
               onMouseDown={handleSidebarResizeStart}
             />
           </div>
-          <div className="window-content">
-            {contents.length > 0 ? (
-              <div className={`content-grid ${currentView}`}>
-                {contents.map((item) => (
-                  <ContentItem
-                    key={item.id}
-                    item={item}
-                    view={currentView}
-                    onClick={() => handleItemClick(item)}
-                    onDoubleClick={() => handleItemDoubleClick(item)}
-                  />
-                ))}
+          <div
+            className="window-content"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setSelectedItemId(null);
+            }}
+          >
+            {currentView === 'column' ? (
+              <div className="column-view">
+                {columnFolders.map((folderId, columnIndex) => {
+                  const columnItems =
+                    folderId === TRASH_ID
+                      ? getRootFolders().filter((item) => trashedIds.includes(item.id))
+                      : folderId === DESKTOP_ID
+                        ? getRootFolders().filter(
+                            (item) => !trashedIds.includes(item.id) && !deletedIds.includes(item.id)
+                          )
+                        : getChildrenOfFolder(folderId);
+                  const selectedInColumn =
+                    columnIndex < columnPath.length ? columnPath[columnIndex] : selectedItemId;
+                  return (
+                    <div key={`${folderId}-${columnIndex}`} className="column-pane">
+                      {columnItems.map((item) => (
+                        <ContentItem
+                          key={item.id}
+                          item={item}
+                          view="list"
+                          isSelected={selectedInColumn === item.id}
+                          onClick={() => {
+                            setSelectedItemId(item.id);
+                            if (item.type === 'folder') {
+                              setColumnPath((prev) => [...prev.slice(0, columnIndex), item.id]);
+                            } else {
+                              setColumnPath((prev) => prev.slice(0, columnIndex));
+                            }
+                          }}
+                          onDoubleClick={() => handleItemDoubleClick(item)}
+                        />
+                      ))}
+                    </div>
+                  );
+                })}
               </div>
+            ) : currentView === 'gallery' ? (
+              <div className="gallery-view">
+                <div className="gallery-preview">
+                  {selectedItem ? (
+                    <GalleryPreview item={selectedItem} />
+                  ) : (
+                    <p>Select an item to preview</p>
+                  )}
+                </div>
+                <div className="gallery-strip">
+                  {contents.map((item) => (
+                    <ContentItem
+                      key={item.id}
+                      item={item}
+                      view="icon"
+                      isSelected={selectedItemId === item.id}
+                      onClick={() => handleItemClick(item)}
+                      onDoubleClick={() => handleItemDoubleClick(item)}
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : contents.length > 0 ? (
+              <>
+                {currentView === 'list' && (
+                  <div className="list-header">
+                    <span>Name</span>
+                    <span>Kind</span>
+                  </div>
+                )}
+                <div className={`content-grid ${currentView}`}>
+                  {contents.map((item) => (
+                    <ContentItem
+                      key={item.id}
+                      item={item}
+                      view={currentView}
+                      isSelected={selectedItemId === item.id}
+                      onClick={() => handleItemClick(item)}
+                      onDoubleClick={() => handleItemDoubleClick(item)}
+                    />
+                  ))}
+                </div>
+                {currentFolderId === TRASH_ID && selectedItem && onRestoreItem && (
+                  <button
+                    type="button"
+                    className="trash-restore"
+                    onClick={() => onRestoreItem(selectedItem.id)}
+                  >
+                    Put Back
+                  </button>
+                )}
+              </>
             ) : (
               <div className="placeholder-content">
                 <p className="placeholder-icon">📄</p>
                 <p>This folder is empty</p>
                 <p className="placeholder-subtitle">
-                  Add content to get started
+                  {currentFolderId === TRASH_ID ? 'Trash is empty' : 'Add content to get started'}
                 </p>
               </div>
             )}
           </div>
         </div>
 
-        {/* Window resize handles */}
         {!isMaximized && (
           <>
-            <div
-              className="resize-handle resize-right"
-              onMouseDown={handleResizeStart}
-            />
-            <div
-              className="resize-handle resize-bottom"
-              onMouseDown={handleResizeStart}
-            />
-            <div
-              className="resize-handle resize-corner"
-              onMouseDown={handleResizeStart}
-            />
+            <div className="resize-handle resize-n" onMouseDown={(e) => handleResizeStart(e, 'n')} />
+            <div className="resize-handle resize-s" onMouseDown={(e) => handleResizeStart(e, 's')} />
+            <div className="resize-handle resize-e" onMouseDown={(e) => handleResizeStart(e, 'e')} />
+            <div className="resize-handle resize-w" onMouseDown={(e) => handleResizeStart(e, 'w')} />
+            <div className="resize-handle resize-ne" onMouseDown={(e) => handleResizeStart(e, 'ne')} />
+            <div className="resize-handle resize-nw" onMouseDown={(e) => handleResizeStart(e, 'nw')} />
+            <div className="resize-handle resize-se" onMouseDown={(e) => handleResizeStart(e, 'se')} />
+            <div className="resize-handle resize-sw" onMouseDown={(e) => handleResizeStart(e, 'sw')} />
           </>
         )}
       </div>
@@ -621,13 +642,28 @@ function FolderWindow({
   );
 }
 
-// Separate component for content items with touch support
-function ContentItem({ item, view, onClick, onDoubleClick }) {
+function GalleryPreview({ item }) {
+  if (item.type === 'file' && item.icon === 'image' && item.content) {
+    const url = getImageUrl(item.content);
+    if (url) {
+      return <img src={url} alt={item.name} className="gallery-image" />;
+    }
+  }
+
+  return (
+    <div className="gallery-fallback">
+      <div className="item-name">{item.name}</div>
+      {item.type === 'file' && item.content && (
+        <pre className="gallery-text">{String(item.content).slice(0, 600)}</pre>
+      )}
+    </div>
+  );
+}
+
+function ContentItem({ item, view, isSelected, onClick, onDoubleClick }) {
   const lastTapRef = useRef(0);
   const tapTimeoutRef = useRef(null);
-  const [isSelected, setIsSelected] = useState(false);
 
-  // Handle touch events for mobile double-tap
   const handleTouchEnd = (e) => {
     const currentTime = new Date().getTime();
     const tapLength = currentTime - lastTapRef.current;
@@ -636,37 +672,30 @@ function ContentItem({ item, view, onClick, onDoubleClick }) {
       clearTimeout(tapTimeoutRef.current);
     }
 
-    // Double tap detected (within 300ms)
     if (tapLength < 300 && tapLength > 0) {
       e.preventDefault();
       onDoubleClick();
       lastTapRef.current = 0;
     } else {
-      // Single tap
       tapTimeoutRef.current = setTimeout(() => {
         onClick();
-        setIsSelected(true);
         lastTapRef.current = 0;
       }, 300);
       lastTapRef.current = currentTime;
     }
   };
 
-  // Handle mouse events for desktop
   const handleClick = (e) => {
-    if (e.type === 'click' && !('ontouchstart' in window)) {
-      onClick();
-      setIsSelected(true);
-    }
+    e.stopPropagation();
+    if (e.detail > 1) return;
+    onClick();
   };
 
   const handleDoubleClick = (e) => {
-    if (e.type === 'dblclick' && !('ontouchstart' in window)) {
-      onDoubleClick();
-    }
+    e.stopPropagation();
+    onDoubleClick();
   };
 
-  // Get icon based on file type
   const getIcon = () => {
     if (item.type === 'folder') {
       return (
@@ -679,7 +708,6 @@ function ContentItem({ item, view, onClick, onDoubleClick }) {
       );
     }
 
-    // File icons
     return (
       <svg viewBox="0 0 384 512" xmlns="http://www.w3.org/2000/svg">
         <path
@@ -695,9 +723,13 @@ function ContentItem({ item, view, onClick, onDoubleClick }) {
       className={`content-item ${isSelected ? 'selected' : ''}`}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
-      onTouchEnd={handleTouchEnd}>
+      onTouchEnd={handleTouchEnd}
+    >
       <div className="item-icon">{getIcon()}</div>
       <div className="item-name">{item.name}</div>
+      {view === 'list' && (
+        <div className="item-kind">{item.type === 'folder' ? 'Folder' : 'Document'}</div>
+      )}
     </div>
   );
 }
