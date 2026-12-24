@@ -372,6 +372,7 @@ function FolderWindow({
     { id: 'projects', label: 'Projects', folderId: 2 },
     { id: 'skills', label: 'Skills', folderId: 3 },
     { id: 'experience', label: 'Experience', folderId: 4 },
+    { id: 'education', label: 'Education', folderId: 6 },
     { id: 'contact', label: 'Contact', folderId: 5 },
     { id: 'trash', label: 'Trash', folderId: TRASH_ID },
   ];
