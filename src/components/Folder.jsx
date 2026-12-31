@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
+import { FolderGlyph } from './MacIcons';
 import './Folder.css';
 
 function Folder({
@@ -87,7 +88,7 @@ function Folder({
 
     setPosition({
       x: Math.max(0, Math.min(maxX, newX)),
-      y: Math.max(24, Math.min(maxY, newY)),
+      y: Math.max(25, Math.min(maxY, newY)),
     });
   };
 
@@ -131,9 +132,7 @@ function Folder({
       }}
     >
       <div className="folder-icon">
-        <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
-          <path d="M464 128H272l-64-64H48C21.49 64 0 85.49 0 112v288c0 26.51 21.49 48 48 48h416c26.51 0 48-21.49 48-48V176c0-26.51-21.49-48-48-48z" fill="currentColor"/>
-        </svg>
+        <FolderGlyph />
       </div>
       <div className="folder-name">{folder.name}</div>
     </div>

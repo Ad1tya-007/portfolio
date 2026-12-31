@@ -30,23 +30,21 @@
 }
 
 .desktop-area {
-  height: calc(100vh - 24px);
+  height: calc(100vh - 25px);
   position: relative;
-  padding: 20px;
+  padding: 18px;
 }
 
-/* Tablet */
 @media (max-width: 1024px) {
   .desktop-area {
-    height: calc(100vh - 24px - 70px);
+    height: calc(100vh - 25px - 70px);
     padding: 16px;
   }
 }
 
-/* Mobile */
 @media (max-width: 768px) {
   .desktop-area {
-    height: calc(100vh - 24px - 60px);
+    height: calc(100vh - 25px - 60px);
     padding: 12px;
   }
 }

@@ -1,15 +1,15 @@
 # macOS Portfolio
 
-A beautiful portfolio website styled like macOS Monterey/Ventura.
+A portfolio website styled like macOS.
 
 ## Features
 
-- Welcome screen with start button
 - Loading screen with Apple logo animation
 - macOS-style desktop with menu bar
 - Interactive folders for portfolio sections
-- Glassmorphism dock with app icons
-- Folder windows with authentic macOS styling
+- Glass dock with app icons
+- Finder windows with icon, list, column, and gallery views
+- Markdown files open as a rendered preview
 
 ## Getting Started
 
@@ -37,5 +37,4 @@ npm run build
 
 - React 18
 - Vite
-- CSS3 (with glassmorphism effects)
-
+- CSS3

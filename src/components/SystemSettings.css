@@ -564,8 +564,8 @@
 @media (max-width: 768px) {
   .settings-window {
     width: 100vw !important;
-    height: calc(100vh - 24px) !important;
-    top: 24px !important;
+    height: calc(100vh - 25px) !important;
+    top: 25px !important;
     left: 0 !important;
     transform: none !important;
     border-radius: 0 !important;

@@ -10,11 +10,10 @@
 }
 
 .apple-logo {
-  width: 80px;
-  height: 80px;
-  margin: 0 auto 40px;
-  color: white;
-  animation: pulse 2s ease-in-out infinite;
+  width: 72px;
+  height: 88px;
+  margin: 0 auto 48px;
+  color: #f5f5f7;
 }
 
 .apple-logo svg {
@@ -22,61 +21,57 @@
   height: 100%;
 }
 
-@keyframes pulse {
-  0%, 100% {
-    opacity: 0.6;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 .progress-bar {
-  width: 300px;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 2px;
+  width: 220px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
   overflow: hidden;
-}
-
-/* Mobile */
-@media (max-width: 768px) {
-  .apple-logo {
-    width: 60px;
-    height: 60px;
-    margin: 0 auto 30px;
-  }
-
-  .progress-bar {
-    width: 240px;
-  }
-}
-
-@media (max-width: 480px) {
-  .apple-logo {
-    width: 50px;
-    height: 50px;
-    margin: 0 auto 24px;
-  }
-
-  .progress-bar {
-    width: 200px;
-  }
 }
 
 .progress-fill {
   height: 100%;
-  background: white;
+  background: #f5f5f7;
   width: 0%;
-  animation: loading 3s ease-in-out forwards;
+  border-radius: 999px;
+  animation: loading 3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 @keyframes loading {
   0% {
     width: 0%;
   }
+  18% {
+    width: 22%;
+  }
+  55% {
+    width: 68%;
+  }
   100% {
     width: 100%;
   }
 }
 
+@media (max-width: 768px) {
+  .apple-logo {
+    width: 58px;
+    height: 70px;
+    margin: 0 auto 36px;
+  }
+
+  .progress-bar {
+    width: 180px;
+  }
+}
+
+@media (max-width: 480px) {
+  .apple-logo {
+    width: 50px;
+    height: 62px;
+    margin: 0 auto 28px;
+  }
+
+  .progress-bar {
+    width: 160px;
+  }
+}
