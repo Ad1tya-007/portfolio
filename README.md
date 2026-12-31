@@ -10,6 +10,9 @@ A portfolio website styled like macOS.
 - Glass dock with app icons
 - Finder windows with icon, list, column, and gallery views
 - Markdown files open as a rendered preview
+- Photos app with project screenshots
+- Messages app with a note from Aditya
+- Terminal for browsing portfolio folders and files
 
 ## Getting Started
 

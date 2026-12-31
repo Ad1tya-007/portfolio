@@ -11,9 +11,15 @@ import './Dock.css';
 function Dock({
   onOpenFinder,
   onOpenTrash,
+  onOpenPhotos,
+  onOpenMessages,
+  onOpenTerminal,
   onRestoreWindow,
   onContextMenu,
   finderRunning = false,
+  photosRunning = false,
+  messagesRunning = false,
+  terminalRunning = false,
   trashRunning = false,
   trashFull = false,
   minimizedWindows = [],
@@ -35,16 +41,22 @@ function Dock({
     {
       id: 'photos',
       label: 'Photos',
+      running: photosRunning,
+      onClick: onOpenPhotos,
       icon: <PhotosDockIcon />,
     },
     {
       id: 'messages',
       label: 'Messages',
+      running: messagesRunning,
+      onClick: onOpenMessages,
       icon: <MessagesDockIcon />,
     },
     {
       id: 'terminal',
       label: 'Terminal',
+      running: terminalRunning,
+      onClick: onOpenTerminal,
       icon: <TerminalDockIcon />,
     },
   ];

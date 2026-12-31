@@ -1,0 +1,58 @@
+.terminal-window .app-window-titlebar {
+  background: #3a3a3c;
+}
+
+.terminal-app {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #1e1e1e;
+  color: #f2f2f2;
+  font-family: 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.45;
+  padding: 10px 12px 14px;
+}
+
+.terminal-line {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: inherit;
+}
+
+.terminal-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.terminal-prompt {
+  color: #30d158;
+  white-space: nowrap;
+}
+
+.terminal-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #f2f2f2;
+  font: inherit;
+  caret-color: #f2f2f2;
+}
+
+@media (max-width: 768px) {
+  .terminal-app {
+    font-size: 12px;
+  }
+
+  .terminal-prompt {
+    white-space: normal;
+  }
+
+  .terminal-input-row {
+    flex-wrap: wrap;
+  }
+}
