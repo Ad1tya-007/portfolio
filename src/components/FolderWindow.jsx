@@ -8,9 +8,11 @@ import {
   getRootFolders,
 } from '../data/folders';
 import FilePreview, { getImageUrl } from './FilePreview';
+import { DocumentGlyph, FolderGlyph } from './MacIcons';
+import { isMarkdownFile, renderMarkdown } from '../utils/markdown';
 import './FolderWindow.css';
 
-const MENU_BAR_HEIGHT = 24;
+const MENU_BAR_HEIGHT = 25;
 const DOCK_RESERVE = 88;
 const MIN_WIDTH = 400;
 const MIN_HEIGHT = 300;
@@ -651,6 +653,15 @@ function GalleryPreview({ item }) {
     }
   }
 
+  if (item.type === 'file' && isMarkdownFile(item.name) && item.content) {
+    return (
+      <article
+        className="gallery-markdown"
+        dangerouslySetInnerHTML={{ __html: renderMarkdown(item.content) }}
+      />
+    );
+  }
+
   return (
     <div className="gallery-fallback">
       <div className="item-name">{item.name}</div>
@@ -699,24 +710,9 @@ function ContentItem({ item, view, isSelected, onClick, onDoubleClick }) {
 
   const getIcon = () => {
     if (item.type === 'folder') {
-      return (
-        <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
-          <path
-            d="M464 128H272l-64-64H48C21.49 64 0 85.49 0 112v288c0 26.51 21.49 48 48 48h416c26.51 0 48-21.49 48-48V176c0-26.51-21.49-48-48-48z"
-            fill="currentColor"
-          />
-        </svg>
-      );
+      return <FolderGlyph />;
     }
-
-    return (
-      <svg viewBox="0 0 384 512" xmlns="http://www.w3.org/2000/svg">
-        <path
-          d="M224 136V0H24C10.7 0 0 10.7 0 24v464c0 13.3 10.7 24 24 24h336c13.3 0 24-10.7 24-24V160H248c-13.2 0-24-10.8-24-24zm160-14.1v6.1H256V0h6.1c6.4 0 12.5 2.5 17 7l97.9 98c4.5 4.5 7 10.6 7 16.9z"
-          fill="currentColor"
-        />
-      </svg>
-    );
+    return <DocumentGlyph kind={item.icon || 'text'} />;
   };
 
   return (

@@ -50,7 +50,7 @@ function SystemSettings({
 
     setPosition({
       x: Math.max(-800 + 200, Math.min(maxX, newX)),
-      y: Math.max(24, Math.min(maxY, newY)),
+      y: Math.max(25, Math.min(maxY, newY)),
     });
   };
 

@@ -1,13 +1,12 @@
 .folder {
-  width: 100px;
+  width: 92px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  padding: 8px;
-  border-radius: 8px;
-  transition: background 0.2s;
+  gap: 4px;
+  cursor: default;
+  padding: 6px 4px 8px;
+  border-radius: 6px;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -16,24 +15,30 @@
 }
 
 .folder.dragging {
-  opacity: 0.8;
+  opacity: 0.82;
   z-index: 1000;
-  transition: none;
 }
 
 .folder:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .folder.selected {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(10, 132, 255, 0.28);
+}
+
+.folder.selected .folder-name {
+  background: #0a84ff;
+  color: white;
+  border-radius: 4px;
+  padding: 1px 6px;
+  text-shadow: none;
 }
 
 .folder-icon {
-  width: 64px;
-  height: 64px;
-  color: #60A5FA;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+  width: 62px;
+  height: 50px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.28));
 }
 
 .folder-icon svg {
@@ -45,21 +50,21 @@
   color: white;
   font-size: 12px;
   text-align: center;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
   word-wrap: break-word;
   max-width: 100%;
   font-weight: 500;
+  line-height: 1.25;
 }
 
-/* Tablet */
 @media (max-width: 1024px) {
   .folder {
-    width: 90px;
+    width: 86px;
   }
 
   .folder-icon {
-    width: 56px;
-    height: 56px;
+    width: 54px;
+    height: 44px;
   }
 
   .folder-name {
@@ -67,17 +72,15 @@
   }
 }
 
-/* Mobile */
 @media (max-width: 768px) {
   .folder {
-    width: 80px;
-    padding: 6px;
-    cursor: pointer !important;
+    width: 78px;
+    padding: 4px;
   }
 
   .folder-icon {
     width: 48px;
-    height: 48px;
+    height: 40px;
   }
 
   .folder-name {
@@ -88,16 +91,14 @@
 @media (max-width: 480px) {
   .folder {
     width: 70px;
-    padding: 4px;
   }
 
   .folder-icon {
     width: 42px;
-    height: 42px;
+    height: 34px;
   }
 
   .folder-name {
-    font-size: 9px;
+    font-size: 10px;
   }
 }
-

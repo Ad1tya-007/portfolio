@@ -140,7 +140,7 @@ Testing: Jest, Cypress, Appium`,
   },
   {
     id: 203,
-    name: 'project_3',
+    name: 'whatsapp-cli',
     parent: 2,
     type: 'folder',
     icon: 'folder',
@@ -328,6 +328,71 @@ Axiom plans a question, gathers evidence, checks citations, and writes a report.
     content: '/src/data/projects/axiom/20-evaluations.png',
   },
 
+  // whatsapp-cli project contents (no screenshots)
+  {
+    id: 2031,
+    name: 'README.md',
+    parent: 203,
+    type: 'file',
+    icon: 'markdown',
+    content: `# whatsapp-cli
+
+A TypeScript command-line tool that sends WhatsApp messages from the terminal using a personal WhatsApp account. The published binary is \`wacli\`, available on npm as \`@adityakul0314/wacli\`.
+
+## What it does
+
+- **Send from the terminal** — Text messages and supported files (images, documents) to a phone number or a saved contact
+- **Contact lookup** — \`-c\` matches saved contacts first, then offers an interactive picker of up to 5 candidates
+- **Chat and account tools** — List recent chats, list contacts, check whether a number is on WhatsApp, show the logged-in account, and log out
+- **QR login** — First run prints a QR code; scan it from WhatsApp → Linked Devices. The session is stored in \`~/.wacli\`
+- **Safe media rules** — Video files are rejected and are never sent as playable media or as documents
+
+## Highlights
+
+- Command registry: each CLI command is a module under \`src/cli/commands/\` and loads automatically
+- Shared client lifecycle: connect → run command → destroy → exit
+- Reads WhatsApp Web Store data for chats and contacts so current ID formats keep working
+- Uses system Chrome when present, otherwise bundled Chromium, and fails fast on a mismatched browser profile
+- Clears stale Chrome lock files after unclean exits so the next command can start
+
+## Tech stack
+
+- **TypeScript** · **Node.js 16+**
+- **whatsapp-web.js** (pinned fork for current WhatsApp Web IDs)
+- **Commander** · **@inquirer/select** · **qrcode-terminal**
+- **Puppeteer / Chrome** for the WhatsApp Web session
+
+## How to run
+
+Install from npm:
+
+\`\`\`bash
+npm install -g @adityakul0314/wacli
+wacli --help
+wacli me
+wacli send -n 14165551234 -m "Hello from CLI"
+wacli send -c "Mom" -f ./photo.jpg -m "From today"
+wacli list -l 10
+\`\`\`
+
+Or from source:
+
+\`\`\`bash
+git clone https://github.com/Ad1tya-007/whatsapp-cli.git
+cd whatsapp-cli
+npm install
+npm run build
+npm run dev -- me
+\`\`\`
+
+Phone numbers need a country code and no \`+\`, spaces, or dashes (for example \`14165551234\`).
+
+## Links
+
+- Repo: https://github.com/Ad1tya-007/whatsapp-cli
+- npm: https://www.npmjs.com/package/@adityakul0314/wacli
+- License: MIT`,
+  },
 
   // Skills contents
   {
@@ -512,23 +577,6 @@ export const getChildrenOfFolder = (parentId) => {
 
 export const getRootFolders = () => {
   return folders.filter((folder) => folder.parent === null);
-};
-
-export const getFolderPath = (folderId) => {
-  if (folderId === DESKTOP_ID) return 'Desktop';
-  if (folderId === TRASH_ID) return 'Trash';
-
-  const path = [];
-  let currentFolder = getFolderById(folderId);
-
-  while (currentFolder) {
-    path.unshift(currentFolder.name);
-    currentFolder = currentFolder.parent
-      ? getFolderById(currentFolder.parent)
-      : null;
-  }
-
-  return path.join(' > ');
 };
 
 export const getPathSegments = (folderId) => {

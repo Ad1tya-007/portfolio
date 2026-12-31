@@ -38,10 +38,10 @@ function Desktop({ active, onLogOut }) {
 
   const clampPosition = useCallback((x, y) => {
     const maxX = Math.max(0, window.innerWidth - 110)
-    const maxY = Math.max(24, window.innerHeight - 130)
+    const maxY = Math.max(25, window.innerHeight - 130)
     return {
       x: Math.max(0, Math.min(maxX, x)),
-      y: Math.max(24, Math.min(maxY, y)),
+      y: Math.max(25, Math.min(maxY, y)),
     }
   }, [])
 

@@ -25,7 +25,7 @@ function ContextMenu({ x, y, items, onClose }) {
   return (
     <div
       className="context-menu"
-      style={{ left: `${Math.max(8, left)}px`, top: `${Math.max(28, top)}px` }}
+      style={{ left: `${Math.max(8, left)}px`, top: `${Math.max(29, top)}px` }}
       onContextMenu={(e) => e.preventDefault()}
     >
       {items.map((item, index) =>
