@@ -6,7 +6,11 @@ import FolderWindow from './FolderWindow'
 import SystemSettings from './SystemSettings'
 import Spotlight from './Spotlight'
 import ContextMenu from './ContextMenu'
-import { desktopFolder, trashFolder, getRootFolders, getFolderById } from '../data/folders'
+import PhotosApp from './PhotosApp'
+import MessagesApp from './MessagesApp'
+import TerminalApp from './TerminalApp'
+import FilePreview from './FilePreview'
+import { desktopFolder, trashFolder, getRootFolders, getFolderById, DESKTOP_ID } from '../data/folders'
 import './Desktop.css'
 
 const ROOT_FOLDERS = getRootFolders()
@@ -30,6 +34,8 @@ function Desktop({ active, onLogOut }) {
   const [contextMenu, setContextMenu] = useState(null)
   const [trashHot, setTrashHot] = useState(false)
   const [requestedView, setRequestedView] = useState(null)
+  const [openApps, setOpenApps] = useState({})
+  const [previewFile, setPreviewFile] = useState(null)
 
   const visibleRootFolders = useMemo(
     () => ROOT_FOLDERS.filter((folder) => !trashedIds.includes(folder.id) && !deletedIds.includes(folder.id)),
@@ -103,6 +109,11 @@ function Desktop({ active, onLogOut }) {
       const next = z + 1
       if (windowId === 'settings') {
         setSettingsZIndex(next)
+      } else if (windowId === 'photos' || windowId === 'messages' || windowId === 'terminal') {
+        setOpenApps((apps) => ({
+          ...apps,
+          [windowId]: { ...apps[windowId], zIndex: next, minimized: false, open: true },
+        }))
       } else {
         setOpenWindows((windows) =>
           windows.map((win) => (win.id === windowId ? { ...win, zIndex: next } : win))
@@ -111,6 +122,27 @@ function Desktop({ active, onLogOut }) {
       return next
     })
     setActiveWindowId(windowId)
+  }
+
+  const openApp = (appId) => {
+    const current = openApps[appId]
+    if (current?.open) {
+      setOpenApps((apps) => ({
+        ...apps,
+        [appId]: { ...apps[appId], minimized: false, open: true },
+      }))
+      bringToFront(appId)
+      return
+    }
+
+    const offset = ((openWindows.filter((w) => !w.minimized).length + Object.values(openApps).filter((app) => app?.open && !app.minimized).length) % 5) * 28
+    const zIndex = nextZIndex + 1
+    setOpenApps((apps) => ({
+      ...apps,
+      [appId]: { open: true, minimized: false, zIndex, offset },
+    }))
+    setActiveWindowId(appId)
+    setNextZIndex(zIndex)
   }
 
   const openFolderWindow = (folder) => {
@@ -157,18 +189,47 @@ function Desktop({ active, onLogOut }) {
     openFolderWindow(folder)
   }
 
+  const nextActiveAfterClose = (closedId) => {
+    const remainingFolder = [...openWindows].reverse().find((w) => w.id !== closedId && !w.minimized)
+    if (remainingFolder) return remainingFolder.id
+    const remainingApp = ['terminal', 'messages', 'photos'].find(
+      (id) => id !== closedId && openApps[id]?.open && !openApps[id]?.minimized
+    )
+    if (remainingApp) return remainingApp
+    if (showSystemSettings && !settingsMinimized && closedId !== 'settings') return 'settings'
+    return null
+  }
+
   const handleCloseWindow = (windowId) => {
+    if (windowId === 'photos' || windowId === 'messages' || windowId === 'terminal') {
+      setOpenApps((apps) => ({
+        ...apps,
+        [windowId]: { ...apps[windowId], open: false, minimized: false },
+      }))
+      if (activeWindowId === windowId) setActiveWindowId(nextActiveAfterClose(windowId))
+      return
+    }
+
     setOpenWindows((windows) => {
       const remaining = windows.filter((w) => w.id !== windowId)
       if (activeWindowId === windowId) {
         const next = [...remaining].reverse().find((w) => !w.minimized)
-        setActiveWindowId(next ? next.id : showSystemSettings && !settingsMinimized ? 'settings' : null)
+        setActiveWindowId(next ? next.id : nextActiveAfterClose(windowId))
       }
       return remaining
     })
   }
 
   const handleMinimizeWindow = (windowId) => {
+    if (windowId === 'photos' || windowId === 'messages' || windowId === 'terminal') {
+      setOpenApps((apps) => ({
+        ...apps,
+        [windowId]: { ...apps[windowId], minimized: true },
+      }))
+      if (activeWindowId === windowId) setActiveWindowId(nextActiveAfterClose(windowId))
+      return
+    }
+
     setOpenWindows((windows) =>
       windows.map((win) => (win.id === windowId ? { ...win, minimized: true } : win))
     )
@@ -185,10 +246,29 @@ function Desktop({ active, onLogOut }) {
       bringToFront('settings')
       return
     }
+    if (windowId === 'photos' || windowId === 'messages' || windowId === 'terminal') {
+      setOpenApps((apps) => ({
+        ...apps,
+        [windowId]: { ...apps[windowId], minimized: false, open: true },
+      }))
+      bringToFront(windowId)
+      return
+    }
     setOpenWindows((windows) =>
       windows.map((win) => (win.id === windowId ? { ...win, minimized: false } : win))
     )
     bringToFront(windowId)
+  }
+
+  const handleTerminalOpenItem = (item) => {
+    if (!item) return
+    if (item.id === DESKTOP_ID || item.type === 'folder') {
+      openFolderWindow(item.id === DESKTOP_ID ? desktopFolder : item)
+      return
+    }
+    const parent = item.parent ? getFolderById(item.parent) : desktopFolder
+    if (parent) openFolderWindow(parent)
+    setPreviewFile(item)
   }
 
   const handleFolderDragEnd = (folderId, newX, newY, clientX, clientY) => {
@@ -228,8 +308,7 @@ function Desktop({ active, onLogOut }) {
     setShowSystemSettings(false)
     setSettingsMinimized(false)
     if (activeWindowId === 'settings') {
-      const remaining = openWindows.filter((w) => !w.minimized)
-      setActiveWindowId(remaining.length ? remaining[remaining.length - 1].id : null)
+      setActiveWindowId(nextActiveAfterClose('settings'))
     }
   }
 
@@ -243,17 +322,23 @@ function Desktop({ active, onLogOut }) {
   }
 
   const activeWindow = openWindows.find((w) => w.id === activeWindowId)
+  const appTitles = { photos: 'Photos', messages: 'Messages', terminal: 'Terminal' }
   const activeAppName =
     activeWindowId === 'settings'
       ? 'System Settings'
-      : activeWindow
-        ? 'Finder'
-        : 'Finder'
+      : appTitles[activeWindowId]
+        ? appTitles[activeWindowId]
+        : activeWindow
+          ? 'Finder'
+          : 'Finder'
 
   const minimizedWindows = [
     ...openWindows
       .filter((w) => w.minimized)
       .map((w) => ({ id: w.id, title: w.folder.name })),
+    ...['photos', 'messages', 'terminal']
+      .filter((id) => openApps[id]?.open && openApps[id]?.minimized)
+      .map((id) => ({ id, title: appTitles[id] })),
     ...(showSystemSettings && settingsMinimized
       ? [{ id: 'settings', title: 'System Settings' }]
       : []),
@@ -277,7 +362,7 @@ function Desktop({ active, onLogOut }) {
       if (meta && e.key.toLowerCase() === 'w') {
         e.preventDefault()
         if (activeWindowId === 'settings') handleCloseSystemSettings()
-        else if (typeof activeWindowId === 'number') handleCloseWindow(activeWindowId)
+        else if (activeWindowId) handleCloseWindow(activeWindowId)
         return
       }
       if (meta && e.key.toLowerCase() === 'm') {
@@ -285,7 +370,7 @@ function Desktop({ active, onLogOut }) {
         if (activeWindowId === 'settings') {
           setSettingsMinimized(true)
           setActiveWindowId(null)
-        } else if (typeof activeWindowId === 'number') {
+        } else if (activeWindowId) {
           handleMinimizeWindow(activeWindowId)
         }
         return
@@ -355,18 +440,18 @@ function Desktop({ active, onLogOut }) {
         onOpenFinder={() => openFolderWindow(desktopFolder)}
         onCloseActiveWindow={() => {
           if (activeWindowId === 'settings') handleCloseSystemSettings()
-          else if (typeof activeWindowId === 'number') handleCloseWindow(activeWindowId)
+          else if (activeWindowId) handleCloseWindow(activeWindowId)
         }}
         onMinimizeActiveWindow={() => {
           if (activeWindowId === 'settings') {
             setSettingsMinimized(true)
             setActiveWindowId(null)
-          } else if (typeof activeWindowId === 'number') {
+          } else if (activeWindowId) {
             handleMinimizeWindow(activeWindowId)
           }
         }}
         onZoomActiveWindow={() => {
-          const el = document.querySelector('.folder-window.active .window-control.maximize')
+          const el = document.querySelector('.folder-window.active .window-control.maximize, .app-window.active .window-control.maximize')
           if (el) el.click()
         }}
         onOpenSpotlight={() => setSpotlightOpen(true)}
@@ -403,17 +488,27 @@ function Desktop({ active, onLogOut }) {
 
       <Dock
         finderRunning={openWindows.some((w) => !w.minimized) || openWindows.length > 0}
+        photosRunning={Boolean(openApps.photos?.open)}
+        messagesRunning={Boolean(openApps.messages?.open)}
+        terminalRunning={Boolean(openApps.terminal?.open)}
         trashRunning={openWindows.some((w) => w.folder.id === trashFolder.id)}
         trashFull={trashedIds.length > 0}
         trashHot={trashHot}
         minimizedWindows={minimizedWindows}
         onOpenFinder={() => openFolderWindow(desktopFolder)}
         onOpenTrash={() => openFolderWindow(trashFolder)}
+        onOpenPhotos={() => openApp('photos')}
+        onOpenMessages={() => openApp('messages')}
+        onOpenTerminal={() => openApp('terminal')}
         onRestoreWindow={handleRestoreWindow}
         onContextMenu={(e, item) => {
           if (item.id === 'finder') {
             openContextMenu(e, [
               { id: 'open', label: 'New Finder Window', onClick: () => openFolderWindow(desktopFolder) },
+            ])
+          } else if (item.id === 'photos' || item.id === 'messages' || item.id === 'terminal') {
+            openContextMenu(e, [
+              { id: 'open', label: 'Open', onClick: () => openApp(item.id) },
             ])
           } else if (item.id === 'trash') {
             openContextMenu(e, [
@@ -453,6 +548,55 @@ function Desktop({ active, onLogOut }) {
           onViewApplied={() => setRequestedView(null)}
         />
       ))}
+
+      {openApps.photos?.open && (
+        <PhotosApp
+          appearance={appearance}
+          isActive={activeWindowId === 'photos'}
+          zIndex={openApps.photos.zIndex}
+          minimized={openApps.photos.minimized}
+          initialOffset={openApps.photos.offset}
+          onClose={() => handleCloseWindow('photos')}
+          onMinimize={() => handleMinimizeWindow('photos')}
+          onFocus={() => bringToFront('photos')}
+        />
+      )}
+
+      {openApps.messages?.open && (
+        <MessagesApp
+          appearance={appearance}
+          isActive={activeWindowId === 'messages'}
+          zIndex={openApps.messages.zIndex}
+          minimized={openApps.messages.minimized}
+          initialOffset={openApps.messages.offset}
+          onClose={() => handleCloseWindow('messages')}
+          onMinimize={() => handleMinimizeWindow('messages')}
+          onFocus={() => bringToFront('messages')}
+        />
+      )}
+
+      {openApps.terminal?.open && (
+        <TerminalApp
+          appearance={appearance}
+          isActive={activeWindowId === 'terminal'}
+          zIndex={openApps.terminal.zIndex}
+          minimized={openApps.terminal.minimized}
+          initialOffset={openApps.terminal.offset}
+          hiddenIds={[...trashedIds, ...deletedIds]}
+          onClose={() => handleCloseWindow('terminal')}
+          onMinimize={() => handleMinimizeWindow('terminal')}
+          onFocus={() => bringToFront('terminal')}
+          onOpenItem={handleTerminalOpenItem}
+        />
+      )}
+
+      {previewFile && (
+        <FilePreview
+          file={previewFile}
+          appearance={appearance}
+          onClose={() => setPreviewFile(null)}
+        />
+      )}
 
       {showSystemSettings && (
         <SystemSettings
